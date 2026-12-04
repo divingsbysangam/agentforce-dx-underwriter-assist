@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Underwriter Assist Agent</label>
+    <description>Lets the Underwriter Assist agent user run its Apex actions. Record access comes from Loan Application Access.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <classAccesses>
+        <apexClass>ApplicationSummaryAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>PolicyCheckAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+</PermissionSet>
