@@ -46,3 +46,9 @@ $RECYCLE.BIN/
 **/__pycache__/
 **/.venv/
 **/venv/
+
+# Agentforce: published agent output (can contain usernames), local traces and debug logs
+force-app/main/default/aiAgents/
+force-app/main/default/aiAgentDefinitionVersions/
+logs/
+test-results/

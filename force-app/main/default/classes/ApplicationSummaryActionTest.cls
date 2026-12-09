@@ -83,6 +83,30 @@ private class ApplicationSummaryActionTest {
     }
 
     @IsTest
+    static void shouldReturnEachApplicationsOwnDocuments_WhenDocumentsDiffer() {
+        List<Loan_Application__c> applications = TestDataFactory.createLoanApplications(3, CREDIT_SCORE, DEBT_TO_INCOME, false);
+        applications[0].Missing_Documents__c = 'Pay stubs';
+        applications[1].Missing_Documents__c = null;
+        applications[2].Missing_Documents__c = 'Personal guarantee, Farm lease agreement';
+        insert applications;
+        List<String> names = TestDataFactory.namesOf(applications);
+        // Ask in a different order than the records were created to prove results follow the request, not insert order.
+        List<ApplicationSummaryAction.Response> responses = run(new List<String>{ names[2], names[0], names[1] });
+        Assert.areEqual('Personal guarantee, Farm lease agreement', responses[0].missingDocuments, 'Third record keeps its own documents');
+        Assert.areEqual('Pay stubs', responses[1].missingDocuments, 'First record keeps its own documents');
+        Assert.areEqual('None', responses[2].missingDocuments, 'Second record has none missing');
+    }
+
+    @IsTest
+    static void shouldReturnNone_WhenMissingDocumentsIsOnlyWhitespace() {
+        Loan_Application__c application = [SELECT Id FROM Loan_Application__c LIMIT 1];
+        application.Missing_Documents__c = '   ';
+        update application;
+        ApplicationSummaryAction.Response res = run(new List<String>{ existingName() })[0];
+        Assert.areEqual('None', res.missingDocuments, 'Whitespace-only missing documents should read None');
+    }
+
+    @IsTest
     static void shouldReturnEmptyList_WhenNoRequests() {
         Assert.areEqual(0, ApplicationSummaryAction.execute(new List<ApplicationSummaryAction.Request>()).size(), 'Empty input gives empty output');
         Assert.areEqual(0, ApplicationSummaryAction.execute(null).size(), 'Null input gives empty output');

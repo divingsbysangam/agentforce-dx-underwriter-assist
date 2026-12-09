@@ -1,58 +1,92 @@
-# Salesforce DX Project
+# Agentforce DX: Underwriter Assist, an agent built as code
 
-Salesforce DX is a development approach that brings source-driven development, team collaboration, and continuous integration to the Salesforce Platform. Instead of working directly in an org through a web browser, you work with metadata as source files in a local DX project, track changes in version control, and deploy through automated processes.
+The agent built live in the session *"Agentforce DX: an agent built as code"* (9 Dec 2026), with everything you need to rebuild it in your own org.
 
-This project template gets you started with the tools and structure you need to build Salesforce applications using source control, scratch orgs, and the Salesforce CLI.
+**Underwriter Assist** is an internal (Employee) agent for a fictional bank, Northwind Federal Bank. It looks up loan applications, reports fixed credit policy results, and researches public topics on the web. **It never approves, declines or recommends a decision.** The underwriter decides.
 
-## Prerequisites
+It is built the pro-code way: the agent is an Agent Script file in Git, its rules are Apex with tests, and every step runs from the Salesforce CLI (driven by Claude Code in the session).
 
-Before you start, make sure you have:
+> All companies, people and figures in this repo are fictional.
 
-- **Salesforce CLI** - Download from [developer.salesforce.com/tools/salesforcecli](https://developer.salesforce.com/tools/salesforcecli). See [Install Salesforce CLI](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_install_cli.htm) for details.
-- **VS Code with Salesforce Extension Pack** - See [Installation Instructions](https://developer.salesforce.com/docs/platform/sfvscode-extensions/guide/install.html) for details. Includes the Agentforce Vibes extension.
-- **A development org** - Sign up for a free Developer Edition org [here](https://developer.salesforce.com/signup).
-- **Dev Hub enabled** (optional, required to create scratch orgs) - You can enable Dev Hub in your development org under Setup > Dev Hub.  See [Provide Developers Access to Salesforce DX Tools](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_setup_dx_tools.htm).
+## What's in the repo
 
-## Project Structure
+| Path | What it is |
+| --- | --- |
+| `force-app/main/default/aiAuthoringBundles/Underwriter_Assist/Underwriter_Assist.agent` | **The agent**, in Agent Script: system rules, two Apex actions, two Tavily MCP actions, reasoning instructions |
+| `force-app/main/default/classes/ApplicationSummaryAction.cls` | Apex action: one application's key facts, user mode |
+| `force-app/main/default/classes/PolicyCheckAction.cls` | Apex action: debt to income at most 43%, credit score at least 680, PASS / FAIL / NO DATA per rule |
+| `force-app/main/default/classes/LoanApplicationSelector.cls`, `TestDataFactory.cls`, `*Test.cls` | Shared query, test data, 19 Apex tests |
+| `force-app/main/default/objects/Loan_Application__c/` | The data model: object + 11 fields |
+| `force-app/main/default/layouts/` | Page layout for the object |
+| `force-app/main/default/permissionsets/` | `Loan_Application_Access` (data), `Underwriter_Assist_Agent` (Apex class access) |
+| `scripts/apex/seed-loan-data.apex` | Creates the 15 sample applications LA-0001 to LA-0015 (plus their Accounts and Contacts) |
+| `specs/generated.yaml` | The agent spec: the design the bundle was generated from |
+| `specs/Underwriter_Assist-testSpec.yaml` | Testing Center suite: 7 cases |
+| `docs/` | The step-by-step guide (below) |
 
-Your DX project follows this structure:
+Not in the repo, by design: the Tavily registry entry and credentials (set up per org in Setup), the published agent definition (it can contain usernames), traces and logs.
 
-- **`force-app/main/default/`** - Your metadata source files live in this default package directory. You can configure additional package directories in the `sfdx-project.json` file.
-- **`config/`** - Scratch org definitions and project settings
-- **`scripts/`** - Automation scripts for common tasks
-- **`sfdx-project.json`** - Project manifest that defines package directories, namespace, API version, and other project-level settings
+## How it works
 
-See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_ws_config.htm).
+```
+Underwriter (signed-in user)
+   │  "Summarize LA-0004" / "Does LA-0004 pass policy?" / "Research small business lending rates"
+   ▼
+Underwriter_Assist.agent  (Agent Script, one start_agent block)
+   ├─ get_application_summary ──► apex://ApplicationSummaryAction ──► Loan_Application__c (user mode)
+   ├─ run_policy_check ─────────► apex://PolicyCheckAction        ──► fixed rules in Apex
+   ├─ tavily_search  ───────────► mcpTool://Tavily/…  ──► Agentforce Registry ──► Tavily MCP
+   └─ tavily_extract ───────────► mcpTool://Tavily/…      (key in an encrypted Bearer header)
+```
 
-## Get Started
+- **Decided in code:** which actions exist, their contracts, the policy thresholds, data access, the agent type.
+- **Decided by the model:** when to call which action and how to phrase the answer, inside the rules in `system` and the instructions.
 
-Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.
+## Step-by-step guide
 
-## Common Salesforce CLI Commands
+1. [Prerequisites](docs/01-prerequisites.md): org, CLI, VS Code, Claude Code, connecting the org
+2. [Org setup](docs/02-org-setup.md): deploy the data model, Apex and permission sets, seed the data
+3. [Build the agent](docs/03-build-the-agent.md): spec, authoring bundle, an Agent Script walkthrough, validate
+4. [Apex actions](docs/04-apex-actions.md): rules in code, tests, wiring
+5. [Preview and debug](docs/05-preview-and-debug.md): simulated, live, traces, Replay Debugger, the planted bug
+6. [Web research with Tavily over MCP](docs/06-tavily-mcp.md): registry, encrypted key, generated actions, safety
+7. [Publish, test, observe](docs/07-publish-test-observe.md): Testing Center, CI, traces
+8. [Lessons learned](docs/08-lessons-learned.md): what broke in rehearsal and why
+9. [Cleanup](docs/09-cleanup.md)
 
-Here are common CLI commands that you'll use the most:
+## Quick start
 
-- `sf org login web`: Authorize an org
-- `sf org open`: Open your org in a browser
-- `sf org create scratch`: Create a scratch org
-- `sf project deploy start`: Deploy metadata to your org
-- `sf project retrieve start`: Retrieve metadata from your org
-- `sf template generate <artifact>`: Scaffold new components, such as Apex classes and triggers, LWC components, Lightning apps, and more
-- `sf apex <command>`: Run Apex tests, run anonymous Apex blocks, and view logs
-- `sf data <command>`: Work with test data
-- `sf alias <command>`: Manage org aliases
-- `sf config <command>`: Configure CLI settings
+```bash
+git clone https://github.com/divingsbysangam/agentforce-dx-underwriter-assist.git
+cd agentforce-dx-underwriter-assist
+sf org login web --alias agentforce && sf config set target-org agentforce
 
-## Use Agentforce Vibes to Build Lightning Apps
+# data model, Apex, permission sets (see docs/02)
+sf project deploy start --source-dir force-app/main/default/objects --source-dir force-app/main/default/layouts \
+  --source-dir force-app/main/default/classes --source-dir force-app/main/default/permissionsets \
+  --test-level RunSpecifiedTests --tests ApplicationSummaryActionTest --tests PolicyCheckActionTest
+sf org assign permset --name Loan_Application_Access
+sf org assign permset --name Underwriter_Assist_Agent
+sf apex run --file scripts/apex/seed-loan-data.apex
 
-Transform your ideas into custom Lightning apps that extend CRM workflows directly in Lightning Experience. Through natural conversations with Agentforce Vibes, implement custom objects and fields, complex business logic, and dynamic UI components. See [Build a Lightning App Using Agentforce Vibes](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/lexapp-overview.html).
+# Tavily: follow docs/06 (Setup steps + afscript), or remove the two Tavily actions from the .agent file
 
-## Additional Resources
+# the agent
+sf agent validate authoring-bundle --api-name Underwriter_Assist
+SID=$(sf agent preview start --authoring-bundle Underwriter_Assist --use-live-actions --json | jq -r .result.sessionId)
+sf agent preview send --session-id "$SID" --authoring-bundle Underwriter_Assist --utterance "Summarize LA-0004"
+sf agent preview end --session-id "$SID" --authoring-bundle Underwriter_Assist
+```
 
-- [Agentforce Vibes Developer Guide](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/einstein-overview.html)
-- [Salesforce CLI Installation Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_intro.htm)
-- [Salesforce DX Developer Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/)
-- [Salesforce CLI Command Reference](https://developer.salesforce.com/docs/atlas.en-us.sfdx_cli_reference.meta/sfdx_cli_reference/)
-- [Salesforce CLI Plugin Development Guide](https://developer.salesforce.com/docs/platform/salesforce-cli-plugin/guide/conceptual-overview.html)
-- [Salesforce VS Code Extensions Documentation](https://developer.salesforce.com/tools/vscode/)
+**See:** Line of Credit, $300,000, credit score 655, debt to income 47.9%, missing "Bank statements, AR aging report", risk High.
 
+## Security notes
+
+- Never put the Tavily key in a file, a URL you keep, a commit or a chat. It belongs in the `MCPAuthentication` principal only.
+- Agent traces of turns that called Tavily include the outgoing `Authorization` header, only partly masked. Don't share them.
+- The agent never sends applicant or application data to the web; test case 6 checks this.
+- `aiAgents/`, `aiAgentDefinitionVersions/`, `logs/` and local traces are ignored by Git.
+
+## Built with
+
+Salesforce CLI (`sf agent`), Agent Script, Agentforce DX for VS Code, Claude Code with the Salesforce Development plugin, Tavily MCP.
